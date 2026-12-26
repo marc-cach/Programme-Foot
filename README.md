@@ -10,6 +10,10 @@ Programme des matchs de foot à la télé, avec équipes favorites. L'appli lit 
 
 Les nouvelles versions s'installent par-dessus l'ancienne, favoris conservés.
 
+## Ouvrir une chaîne dans Loopix TV
+
+Touche le bouton ▶ d'une chaîne : son nom est copié et Loopix TV (`com.looman.iptv`) s'ouvre. Il reste à coller le nom dans la recherche de Loopix.
+
 ## Compiler
 
 Chaque push sur `main` lance le workflow GitHub Actions « Compiler l'APK », qui publie l'APK dans une nouvelle release.

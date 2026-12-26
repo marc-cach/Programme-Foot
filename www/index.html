@@ -64,8 +64,13 @@ button:focus-visible,input:focus-visible,a:focus-visible{outline:2px solid var(-
 .tm.on::before{content:"★ "}
 .sub{font-size:12px;color:var(--muted);margin-top:2px}
 .cat{display:inline-block;font-size:11px;font-weight:700;padding:0 5px;border-radius:4px;background:var(--accent-soft);color:var(--accent);margin-left:4px;vertical-align:1px}
-.ch{display:flex;flex-direction:column;align-items:flex-end;gap:3px;max-width:120px}
+.ch{display:flex;flex-direction:column;align-items:flex-end;gap:4px;max-width:165px}
 .pill{font:700 12px var(--display);letter-spacing:.03em;text-transform:uppercase;padding:3px 7px;border-radius:5px;border:1px solid var(--line);white-space:nowrap}
+button.pill{background:none;color:inherit;cursor:pointer;text-align:right;padding:6px 8px}
+button.pill:active{background:var(--accent-soft)}
+.next .chans{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}
+.next button.pill{border-color:currentColor;color:inherit;font-size:14px}
+.next button.pill:active{background:none;opacity:.7}
 .pill.free{color:var(--free);border-color:currentColor}
 .empty{padding:28px 16px;text-align:center;color:var(--muted)}
 .next{margin-top:16px;padding:16px;border-radius:12px;background:var(--accent);color:var(--bg)}
@@ -150,7 +155,8 @@ function build(days, updated) {
       let cat = "";
       const mm = away.match(/\s+(Fém\.(?:\s+U\d+)?|U\d+)$/);
       if (mm) { cat = mm[1]; away = away.slice(0, mm.index); }
-      MATCHES.push({ day: d, t, night, ts, home, away, multi: !away, cat, chans: ch.split("+").map(s => s.trim()).filter(Boolean), comp });
+      // "+" sépare les chaînes, sauf s'il fait partie du nom ("Canal+ Foot", "Ligue 1+")
+      MATCHES.push({ day: d, t, night, ts, home, away, multi: !away, cat, chans: ch.split(/\+(?=[^\s+])/).map(s => s.trim()).filter(Boolean), comp });
     }
   }
   MATCHES.sort((a, b) => a.day.localeCompare(b.day) || a.ts - b.ts);
@@ -261,10 +267,30 @@ function toggleComp(c) {
 }
 
 function teamBtn(n) { return `<button class="tm${favs.has(n) ? " on" : ""}" data-team="${esc(n)}" title="Ajouter ou retirer des favoris">${esc(n)}</button>`; }
+function chanBtn(c) {
+  const free = FREE.test(c), label = esc(c) + (free ? " · gratuit" : "");
+  if (c === "?") return `<span class="pill">?</span>`;
+  return `<button class="pill${free ? " free" : ""}" data-chan="${esc(c)}" aria-label="Copier ${esc(c)} et ouvrir Loopix TV">▶ ${label}</button>`;
+}
+// Copie le nom de la chaîne et ouvre Loopix TV (plugin natif LoopixPlugin.java)
+async function openLoopix(channel) {
+  const cap = window.Capacitor, plugin = cap && cap.Plugins && cap.Plugins.Loopix;
+  if (plugin) {
+    try {
+      const r = await plugin.open({ channel });
+      const copied = r.copied ? "« " + channel + " » copié" : "Copie impossible";
+      toast(r.opened ? copied : copied + " · Loopix TV n’est pas installé");
+    } catch { toast("Impossible d’ouvrir Loopix TV"); }
+    return;
+  }
+  // Version web : pas d'ouverture possible, on copie seulement
+  try { await navigator.clipboard.writeText(channel); toast("« " + channel + " » copié"); }
+  catch { toast("Copie impossible"); }
+}
 function row(m) {
   const vs = m.multi ? `<span>${esc(m.home)}</span>` : `${teamBtn(m.home)} – ${teamBtn(m.away)}`;
   const cat = m.cat ? `<span class="cat">${esc(m.cat)}</span>` : "";
-  const ch = m.chans.map(c => `<span class="pill${FREE.test(c) ? " free" : ""}">${esc(c)}${FREE.test(c) ? " · gratuit" : ""}</span>`).join("");
+  const ch = m.chans.map(chanBtn).join("");
   return `<div class="m${isFavMatch(m) && !m.multi ? " fav" : ""}">
     <div class="t">${m.t}${m.night ? "<i>nuit</i>" : ""}</div>
     <div class="teams"><div class="vs">${vs}${cat}</div><div class="sub">${esc(m.comp)}</div></div>
@@ -292,7 +318,8 @@ function renderMine() {
   const next = `<div class="next"><div class="lab">Prochain match</div>
     <div class="big">${esc(n.home)}${n.away ? " – " + esc(n.away) : ""}${n.cat ? " (" + esc(n.cat) + ")" : ""}</div>
     ${(() => { if (n.multi || n.cat) return ""; const a = rankOf(n.home), b = rankOf(n.away); return a || b ? `<div class="info" style="margin-bottom:4px">${[[n.home, a], [n.away, b]].filter(x => x[1]).map(([t, x]) => esc(t) + " " + nth(x.r.rank) + " de " + esc(x.name)).join(" · ")}</div>` : ""; })()}
-    <div class="info">${fmtDay(n.day)} à ${n.t}${n.night ? " (dans la nuit)" : ""} · <strong>${esc(n.chans.join(" / "))}</strong> · ${esc(n.comp)}</div></div>`;
+    <div class="info">${fmtDay(n.day)} à ${n.t}${n.night ? " (dans la nuit)" : ""} · ${esc(n.comp)}</div>
+    <div class="chans">${n.chans.map(chanBtn).join("")}</div></div>`;
   return tools + next + byDay(list);
 }
 
@@ -419,6 +446,7 @@ document.querySelector("nav").addEventListener("click", e => {
   if (view === "std") openStandings();
 });
 $("#main").addEventListener("click", e => {
+  const ch = e.target.closest("[data-chan]"); if (ch) return openLoopix(ch.dataset.chan);
   const t = e.target.closest("[data-team]"); if (t) return toggleTeam(t.dataset.team);
   const c = e.target.closest("[data-comp]"); if (c) return toggleComp(c.dataset.comp);
   const f = e.target.closest("[data-filter]"); if (f) { compFilter = f.dataset.filter; return render(); }
