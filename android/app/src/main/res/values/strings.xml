@@ -4,5 +4,4 @@
     <string name="title_activity_main">Mon Prog Foot</string>
     <string name="package_name">app.monprogfoot</string>
     <string name="custom_url_scheme">app.monprogfoot</string>
-    <string name="loopix_service_description">Quand tu touches une chaîne dans Mon Prog Foot, cherche cette chaîne dans Loopix TV et la lance. N\'agit que dans Loopix TV et n\'enregistre rien.</string>
 </resources>
